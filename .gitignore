@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+hasil-akun.txt
+hasil-*.png
+hasil.png
+pendaftaran.jsonl
