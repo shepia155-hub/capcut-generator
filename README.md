@@ -29,7 +29,7 @@ Maksimal **10 akun per jalan**. Akun dibuat satu per satu, ada jeda acak
 ```bash
 pip install -r requirements.txt
 python -m playwright install chromium
-python capcut_v9.py
+python capcut_v10.py
 ```
 
 ### Termux (HP Android, via proot Ubuntu)
@@ -43,11 +43,17 @@ proot-distro login ubuntu
 Di dalam Ubuntu:
 
 ```bash
-apt update && apt install -y python3 python3-pip chromium-browser
+apt update && apt install -y python3 python3-pip git
+apt install -y libatomic1
 pip install -r requirements.txt
 python3 -m playwright install chromium
-CHROMIUM_PATH=/usr/bin/chromium-browser python3 capcut_v9.py
+python3 -m playwright install-deps chromium
+apt install -y xvfb
+xvfb-run -a python3 capcut_v10.py
 ```
+
+Detail langkah Termux ada di `TERMUX.md`. `chromium-browser` sistem
+tidak dipakai — di Ubuntu 24.04 itu cuma stub snap.
 
 ## Password
 

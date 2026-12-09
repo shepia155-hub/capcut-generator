@@ -36,11 +36,20 @@ cd capcut-generator
 pip install -r requirements.txt
 ```
 
-## 6. Jalanin generator
+## 6. Jalanin generator (pakai layar virtual)
+
+Script-nya jalan mode headed (browser kelihatan), tapi di proot tidak
+ada layar — jadi pakai Xvfb:
 
 ```bash
-CHROMIUM_PATH=/usr/bin/chromium-browser python3 capcut_v9.py
+python3 -m playwright install-deps chromium
+apt install -y xvfb
+xvfb-run -a python3 capcut_v10.py
 ```
+
+`install-deps` melengkapi library sistem yang dibutuhkan Chromium
+(seperti `libglib-2.0.so.0`). Jalankan sebagai perintah sendiri,
+jangan di-paste gabung dengan baris lain.
 
 Nanti script nanya 3 hal:
 
@@ -54,13 +63,17 @@ tangkap link payment. Hasilnya tersimpan di `hasil-akun.txt`.
 
 ## Kalau ada error
 
-- `chromium-browser tidak ketemu` — pastikan langkah 4 selesai tanpa
-  error, lalu ulangi langkah 6.
-- `playwright ... executable doesn't exist` — coba install Chromium
-  Playwright: `python3 -m playwright install chromium`, lalu ulangi
-  langkah 6 tanpa `CHROMIUM_PATH=...`.
-- Signup mentok "coba lagi nanti" — CapCut membatasi percobaan dari
-  IP yang sama. Berhenti, lanjut besok.
+- `libatomic.so.1 ... No such file` — `apt install -y libatomic1`,
+  lalu ulangi langkah 6.
+- `chromium-browser ... requires the chromium snap` — jangan pakai
+  `CHROMIUM_PATH=/usr/bin/chromium-browser`; Chromium sistem di Ubuntu
+  24.04 cuma stub snap. Pakai Chromium bawaan Playwright (langkah 6).
+- `Failed to install browser dependencies ... Invalid installation
+  targets` — perintah `install-deps` ke-paste gabung dengan perintah
+  lain. Jalanin sendirian di baris sendiri.
+- Chooser `Lanjutkan dengan alamat email` timeout — v10 sudah menunggu
+  sampai 30 detik dan mencetak judul + URL + daftar tombol halaman.
+  Kirim output itu supaya bisa didiagnosa.
 
 ## Tips
 
