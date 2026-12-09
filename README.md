@@ -29,7 +29,7 @@ Maksimal **10 akun per jalan**. Akun dibuat satu per satu, ada jeda acak
 ```bash
 pip install -r requirements.txt
 python -m playwright install chromium
-python capcut_v10.py
+python capcut_v11.py
 ```
 
 ### Termux (HP Android, via proot Ubuntu)
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 python3 -m playwright install chromium
 python3 -m playwright install-deps chromium
 apt install -y xvfb
-xvfb-run -a python3 capcut_v10.py
+xvfb-run -a python3 capcut_v11.py
 ```
 
 Detail langkah Termux ada di `TERMUX.md`. `chromium-browser` sistem

@@ -44,7 +44,7 @@ ada layar — jadi pakai Xvfb:
 ```bash
 python3 -m playwright install-deps chromium
 apt install -y xvfb
-xvfb-run -a python3 capcut_v10.py
+xvfb-run -a python3 capcut_v11.py
 ```
 
 `install-deps` melengkapi library sistem yang dibutuhkan Chromium
