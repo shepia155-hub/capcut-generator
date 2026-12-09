@@ -31,7 +31,7 @@ apt update && apt install -y python3 python3-pip chromium-browser git
 ## 5. Clone repo + install library Python
 
 ```bash
-git clone https://github.com/shepya155-hub/capcut-generator.git
+git clone https://github.com/shepia155-hub/capcut-generator.git
 cd capcut-generator
 pip install -r requirements.txt
 ```
