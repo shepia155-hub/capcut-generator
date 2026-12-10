@@ -473,13 +473,29 @@ def buat_akun(browser, password):
             raise RuntimeError("combobox Hari tidak ditemukan")
         klik_teks(page, "Lanjutkan", "Lanjutkan (tanggal lahir)")
         print("[+] Tanggal lahir dikirim, menunggu kode OTP...")
+        # Verifikasi langkah OTP muncul — kalau klik Lanjutkan hilang
+        # atau CapCut nolak (error), email tidak akan pernah datang.
+        if not tunggu_teks(page, "Konfirmasi", timeout=30):
+            print("[!] Langkah OTP tidak muncul, dump halaman:")
+            try:
+                print(f"[!] URL: {page.url}")
+                print(f"[!] Teks halaman (800): "
+                      f"{(page.locator('body').inner_text() or '')[:800]!r}")
+            except Exception:
+                pass
+            raise RuntimeError("langkah OTP tidak muncul setelah tanggal lahir")
         page.wait_for_timeout(3000)
 
         # 6. Langkah OTP: baca kode OTOMATIS dari API emailqu.
-        otp = ambil_otp_emailqu(email)
+        otp = ambil_otp_emailqu(email, tunggu_detik=180)
         if not otp:
-            print("[!] Kode tidak datang setelah 120 detik.")
-            otp = input("Kode OTP dari EmailQu (ketik manual): ").strip()
+            print("[!] Kode tidak datang setelah 180 detik.")
+            try:
+                otp = input("Kode OTP dari EmailQu (ketik manual): ").strip()
+            except EOFError:
+                otp = ""
+            if not otp:
+                raise RuntimeError("kode OTP tidak didapat")
 
         print("[+] Kode OTP didapat, mengisi...")
         otp_field = page.locator(
