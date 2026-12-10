@@ -721,7 +721,20 @@ def main():
         launch_kwargs = dict(headless=False, channel="chrome")
         if proxy_url:
             launch_kwargs["proxy"] = {"server": proxy_url}
-        browser = p.chromium.launch(**launch_kwargs)
+        try:
+            browser = p.chromium.launch(**launch_kwargs)
+        except Exception:
+            # Proot Ubuntu / Linux tanpa Chrome terinstall: pakai
+            # Chromium bawaan Playwright (python3 -m playwright install chromium).
+            print("[!] Chrome tidak ketemu, pakai Chromium bawaan Playwright...")
+            launch_kwargs.pop("channel", None)
+            try:
+                browser = p.chromium.launch(**launch_kwargs)
+            except Exception:
+                # Tanpa layar (Xvfb tidak jalan): pakai headless.
+                print("[!] Tanpa layar, pakai headless...")
+                launch_kwargs["headless"] = True
+                browser = p.chromium.launch(**launch_kwargs)
         email, promo, link, err = buat_akun(browser, password)
         browser.close()
 
