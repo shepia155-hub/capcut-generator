@@ -151,18 +151,18 @@ def isi_tahun(page, tahun):
     ada) tapi get_by_label('Tahun') timeout — label field-nya
     ternyata bukan 'Tahun' di DOM ini."""
     candidates = [
-        lambda: page.get_by_label("Tahun"),
-        lambda: page.get_by_label("Year"),
-        lambda: page.locator('input[placeholder*="Tahun" i]'),
-        lambda: page.locator('input[placeholder*="YYYY"]'),
-        lambda: page.locator('input[inputmode="numeric"]'),
+        ("label Tahun", lambda: page.get_by_label("Tahun")),
+        ("label Year", lambda: page.get_by_label("Year")),
+        ("placeholder Tahun", lambda: page.locator('input[placeholder*="Tahun" i]')),
+        ("placeholder YYYY", lambda: page.locator('input[placeholder*="YYYY"]')),
+        ("inputmode numeric", lambda: page.locator('input[inputmode="numeric"]')),
     ]
-    for get in candidates:
+    for nama, get in candidates:
         try:
             f = get()
             f.first.wait_for(state="visible", timeout=5000)
             f.first.fill(tahun, timeout=10000)
-            print(f"[+] Tahun diisi: {tahun}")
+            print(f"[+] Tahun diisi ({nama}): {tahun}")
             return True
         except Exception:
             continue
@@ -174,6 +174,25 @@ def isi_tahun(page, tahun):
         return True
     except Exception:
         return False
+
+
+def dump_dob(page):
+    """Dump input + tombol Lanjutkan di langkah tanggal lahir."""
+    try:
+        return page.evaluate("""() => {
+            const inputs = [...document.querySelectorAll('input')]
+                .map(e => ({type: e.type, ph: e.placeholder || '',
+                    aria: e.getAttribute('aria-label') || '',
+                    val: e.value || '', vis: e.offsetParent !== null}));
+            const btns = [...document.querySelectorAll('button')]
+                .filter(b => (b.textContent || '').trim() === 'Lanjutkan')
+                .map(b => ({disabled: b.disabled,
+                    vis: b.offsetParent !== null,
+                    cls: (b.className || '').slice(0, 80)}));
+            return {inputs, btns};
+        }""")
+    except Exception as e:
+        return f"(dump gagal: {e})"
 
 
 def dump_kontrol(page):
@@ -473,17 +492,35 @@ def buat_akun(browser, password):
             raise RuntimeError("combobox Hari tidak ditemukan")
         klik_teks(page, "Lanjutkan", "Lanjutkan (tanggal lahir)")
         print("[+] Tanggal lahir dikirim, menunggu kode OTP...")
-        # Verifikasi langkah OTP muncul — kalau klik Lanjutkan hilang
-        # atau CapCut nolak (error), email tidak akan pernah datang.
-        if not tunggu_teks(page, "Konfirmasi", timeout=30):
-            print("[!] Langkah OTP tidak muncul, dump halaman:")
+        # Verifikasi langkah OTP muncul. Klik JS kadang tidak
+        # memajukan (tombol disabled karena field belum valid, atau
+        # klik hilang) — coba klik mouse beneran sekali.
+        if not tunggu_teks(page, "Konfirmasi", timeout=20):
+            print("[!] Langkah OTP tidak muncul, dump DOB + coba klik mouse:")
+            print(dump_dob(page))
             try:
-                print(f"[!] URL: {page.url}")
-                print(f"[!] Teks halaman (800): "
-                      f"{(page.locator('body').inner_text() or '')[:800]!r}")
-            except Exception:
-                pass
-            raise RuntimeError("langkah OTP tidak muncul setelah tanggal lahir")
+                box = page.evaluate("""() => {
+                    const b = [...document.querySelectorAll('button')]
+                        .find(x => (x.textContent || '').trim() === 'Lanjutkan'
+                            && x.offsetParent !== null);
+                    if (!b) return null;
+                    const r = b.getBoundingClientRect();
+                    return {x: r.x + r.width / 2, y: r.y + r.height / 2};
+                }""")
+                if box:
+                    page.mouse.click(box['x'], box['y'])
+                    print("[+] Klik mouse di tombol Lanjutkan.")
+            except Exception as e:
+                print(f"[!] Klik mouse gagal: {e}")
+            if not tunggu_teks(page, "Konfirmasi", timeout=30):
+                print("[!] Langkah OTP tetap tidak muncul, dump halaman:")
+                try:
+                    print(f"[!] URL: {page.url}")
+                    print(f"[!] Teks halaman (800): "
+                          f"{(page.locator('body').inner_text() or '')[:800]!r}")
+                except Exception:
+                    pass
+                raise RuntimeError("langkah OTP tidak muncul setelah tanggal lahir")
         page.wait_for_timeout(3000)
 
         # 6. Langkah OTP: baca kode OTOMATIS dari API emailqu.
