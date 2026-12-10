@@ -164,6 +164,35 @@ def klik(scope, selector, nama="tombol", timeout=10000):
         target.click(timeout=timeout)
 
 
+def klik_js_teks(page, teks, timeout=90):
+    """Klik elemen berisi teks persis, via JS (textContent scan).
+
+    Selector text= Playwright gagal 3x di Simular Box (run 1-3,
+    11 Des): chooser SPAN kelihatan di diagnostik tapi wait_for
+    text= tetap timeout 30 dtk — entah render telat atau quirk
+    text engine. JS scan tidak kena masalah itu: poll sampai 90
+    dtk, klik SPAN terkecil yang teksnya sama persis dan terlihat.
+    Return True kalau berhasil diklik."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        hasil = page.evaluate("""(teks) => {
+            const spans = [...document.querySelectorAll('span')];
+            const t = spans.find(e => (e.textContent || '').trim() === teks);
+            if (!t) return 'not-found';
+            const r = t.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return 'hidden';
+            if (getComputedStyle(t).visibility === 'hidden') return 'hidden';
+            t.click();
+            return 'clicked';
+        }""", teks)
+        if hasil == 'clicked':
+            print(f"[+] Klik JS: {teks!r}")
+            return True
+        page.wait_for_timeout(2000)
+    print(f"[!] Klik JS gagal (90 dtk): {teks!r}")
+    return False
+
+
 def buat_akun(browser, password):
     """Buat 1 akun tes Individual. Return (email, promo, link, err)."""
     email = None
@@ -187,8 +216,8 @@ def buat_akun(browser, password):
         chooser_sel = ("text=Lanjutkan dengan alamat email, "
                        "text=Continue with email")
         try:
-            page.locator(chooser_sel).first.wait_for(state="attached", timeout=30000)
-            klik(page, chooser_sel, "chooser email", timeout=30000)
+            if not klik_js_teks(page, "Lanjutkan dengan alamat email", timeout=90):
+                klik(page, chooser_sel, "chooser email", timeout=30000)
         except Exception:
             print(f"[!] Judul halaman: {page.title()!r}")
             print(f"[!] URL halaman: {page.url}")
