@@ -194,6 +194,27 @@ def klik_js_teks(page, teks, timeout=90):
     return False
 
 
+def tunggu_input_email(page, timeout=20):
+    """True kalau input email terlihat dalam timeout detik."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for sel in ('input[type="email"]',):
+            try:
+                page.locator(sel).first.wait_for(state="visible",
+                                                 timeout=2000)
+                return True
+            except Exception:
+                pass
+        try:
+            page.get_by_placeholder("email").first.wait_for(
+                state="visible", timeout=2000)
+            return True
+        except Exception:
+            pass
+        page.wait_for_timeout(1000)
+    return False
+
+
 def tunggu_dan_isi_email(page, email, timeout=60):
     """Tunggu input email muncul lalu isi (Playwright fill).
 
@@ -201,6 +222,15 @@ def tunggu_dan_isi_email(page, email, timeout=60):
     (fill timeout 15 dtk). Poll 60 dtk. Return True kalau terisi."""
     deadline = time.time() + timeout
     while time.time() < deadline:
+        for sel in ('input[type="email"]',):
+            try:
+                field = page.locator(sel).first
+                field.wait_for(state="visible", timeout=3000)
+                field.fill(email, timeout=10000)
+                print("[+] Email diisi.")
+                return True
+            except Exception:
+                pass
         try:
             field = page.get_by_placeholder("email").first
             field.wait_for(state="visible", timeout=3000)
@@ -232,11 +262,31 @@ def buat_akun(browser, password):
         # 2. Buka signup + chooser "Lanjutkan dengan alamat email".
         page.goto("https://www.capcut.com/id-id/signup",
                   wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(4000)  # beri React waktu hydrate
         chooser_sel = ("text=Lanjutkan dengan alamat email, "
                        "text=Continue with email")
+        # Klik chooser, lalu VERIFIKASI langkah email muncul. Klik JS
+        # kadang hilang (diklik sebelum handler React nempel / elemen
+        # ke-render ulang) — kalau 20 dtk tidak ada input, klik ulang
+        # (maks 3x). Diagnostik 11 Des: klik JS yang mendarat
+        # memajukan halaman dalam ~5 dtk (input type=email muncul).
+        chooser_ok = False
         try:
-            if not klik_js_teks(page, "Lanjutkan dengan alamat email", timeout=90):
-                klik(page, chooser_sel, "chooser email", timeout=30000)
+            for _ in range(3):
+                try:
+                    if not klik_js_teks(page, "Lanjutkan dengan alamat email",
+                                        timeout=60):
+                        klik(page, chooser_sel, "chooser email",
+                             timeout=30000)
+                except Exception:
+                    pass
+                if tunggu_input_email(page, timeout=20):
+                    chooser_ok = True
+                    break
+                print("[!] Klik chooser belum memajukan halaman, "
+                      "coba lagi...")
+            if not chooser_ok:
+                raise RuntimeError("chooser tidak memajukan halaman")
         except Exception:
             print(f"[!] Judul halaman: {page.title()!r}")
             print(f"[!] URL halaman: {page.url}")
