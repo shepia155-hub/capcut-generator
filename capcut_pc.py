@@ -184,8 +184,8 @@ def buat_akun(browser, password):
         # 2. Buka signup + chooser "Lanjutkan dengan alamat email".
         page.goto("https://www.capcut.com/id-id/signup",
                   wait_until="domcontentloaded", timeout=60000)
-        chooser_sel = ("text='Lanjutkan dengan alamat email', "
-                       "text='Continue with email'")
+        chooser_sel = ("text=Lanjutkan dengan alamat email, "
+                       "text=Continue with email")
         try:
             page.locator(chooser_sel).first.wait_for(state="attached", timeout=30000)
             klik(page, chooser_sel, "chooser email", timeout=30000)
@@ -223,14 +223,14 @@ def buat_akun(browser, password):
 
         # 3. Langkah email: cuma 1 kolom, isi email saja.
         page.get_by_placeholder("email").first.fill(email, timeout=15000)
-        klik(page, "text='Lanjutkan', text='Continue'",
+        klik(page, "text=Lanjutkan, text=Continue",
              "Lanjutkan (email)")
         print("[+] Email dikirim, menunggu langkah 'Buat akun'...")
         page.locator("input[type=password]").first.wait_for(timeout=15000)
 
         # 4. Langkah "Buat akun": isi kata sandi, klik "Daftar".
         page.locator("input[type=password]").first.fill(password, timeout=15000)
-        klik(page, "text='Daftar', text='Sign up'", "Daftar")
+        klik(page, "text=Daftar, text=Sign up", "Daftar")
         print("[+] Pendaftaran dikirim, menunggu langkah tanggal lahir...")
         page.get_by_label("Tahun").wait_for(timeout=15000)
 
@@ -240,7 +240,7 @@ def buat_akun(browser, password):
         page.get_by_label("Tahun").fill(dob["tahun"], timeout=15000)
         isi_combobox(page, "Bulan", dob["bulan"])
         isi_combobox(page, "Hari", dob["hari"])
-        klik(page, "text='Lanjutkan', text='Continue'",
+        klik(page, "text=Lanjutkan, text=Continue",
              "Lanjutkan (tanggal lahir)")
         print("[+] Tanggal lahir dikirim, menunggu kode OTP...")
         page.wait_for_timeout(3000)
@@ -261,15 +261,15 @@ def buat_akun(browser, password):
         otp_field.first.fill(otp)
         print("[+] Kode diisi — terkirim otomatis, menunggu langkah 3/3...")
         page.locator(
-            "text='Buka CapCut', text='Open CapCut'"
+            "text=Buka CapCut, text=Open CapCut"
         ).first.wait_for(state="attached", timeout=20000)
 
         # 7. Langkah "Mulailah dengan ruang": klik "Buka CapCut".
-        klik(page, "text='Buka CapCut', text='Open CapCut'", "Buka CapCut")
+        klik(page, "text=Buka CapCut, text=Open CapCut", "Buka CapCut")
         print("[+] Akun jadi, masuk dashboard...")
         page.wait_for_timeout(5000)
         try:
-            klik(page, "text='Skip'", "Skip", timeout=3000)
+            klik(page, "text=Skip", "Skip", timeout=3000)
         except Exception:
             pass
         jeda()
@@ -288,7 +288,7 @@ def buat_akun(browser, password):
         except Exception:
             pass
         jeda()
-        klik(page, "text='Tingkatkan'", "Tingkatkan")
+        klik(page, "text=Tingkatkan", "Tingkatkan")
         page.wait_for_timeout(3000)
         try:
             teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
@@ -303,7 +303,7 @@ def buat_akun(browser, password):
             except Exception:
                 pass
             jeda()
-            klik(page, "text='Tingkatkan'", "Tingkatkan")
+            klik(page, "text=Tingkatkan", "Tingkatkan")
             page.wait_for_timeout(3000)
             try:
                 teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
@@ -327,7 +327,7 @@ def buat_akun(browser, password):
             url_awal = page.url
             try:
                 dialog = page.locator("[role=dialog]").first
-                klik(dialog, "text='Beli'", "Beli", timeout=10000)
+                klik(dialog, "text=Beli", "Beli", timeout=10000)
             except Exception as e:
                 print(f"[!] Klik Beli gagal: {e}")
                 return email, True, None, "klik Beli gagal"
