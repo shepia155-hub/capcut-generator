@@ -29,7 +29,7 @@ Maksimal **10 akun per jalan**. Akun dibuat satu per satu, ada jeda acak
 ```bash
 pip install -r requirements.txt
 python -m playwright install chromium
-python capcut_v13.py
+python capcut_v14.py
 ```
 
 ### Termux (HP Android, via proot Ubuntu)
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 python3 -m playwright install chromium
 python3 -m playwright install-deps chromium
 apt install -y xvfb
-xvfb-run -a python3 capcut_v13.py
+xvfb-run -a python3 capcut_v14.py
 ```
 
 Detail langkah Termux ada di `TERMUX.md`. `chromium-browser` sistem
@@ -90,6 +90,13 @@ Screenshot per akun: `hasil-<n>.png`.
   init script (sembunyikan `navigator.webdriver`, plugin palsu,
   `window.chrome`). Kalau chooser tetap gagal, diagnostik ikut mencetak
   nilai `navigator.webdriver`, elemen 'Lanjutkan', dan daftar iframe.
+- v14 (10 Des sore): AKAR MASALAH KETEMU dari diagnostik v13 — chooser
+  ADA dan TERLIHAT, tapi teksnya dibungkus <SPAN> (bukan <button>),
+  jadi selector `button:has-text(...)` tidak pernah bisa ketemu sejak
+  v9. Stealth v13 BUKAN penyebab dan BUKAN solusi (webdriver: None —
+  patch jalan, tapi bukan itu masalahnya). v14 ganti SEMUA klik di
+  alur signup ke selector teks tanpa tag (`text='...'`): chooser,
+  Lanjutkan, Daftar, Buka CapCut, Skip, Tingkatkan, Beli.
 - Akun baru tidak selalu dapat harga promo — cek kolom status.
   Akun tanpa promo harganya Pro Rp144.000, jadi tidak cocok dijual Rp25.000.
 - CapCut bisa memblokir klik **Beli** pada akun baru ("aktivitas tidak biasa"),
