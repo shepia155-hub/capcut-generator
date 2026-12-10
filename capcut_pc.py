@@ -129,15 +129,39 @@ def isi_combobox(page, label, nilai):
         page.get_by_role("option", name=nilai).first.click()
 
 
-def klik(page, selector, nama="tombol", timeout=10000):
-    """Klik dengan 1x coba ulang kalau gagal."""
-    loc = page.locator(selector).first
+def klik(scope, selector, nama="tombol", timeout=10000):
+    """Klik elemen pertama yang TERLIHAT dari selector.
+
+    CapCut merender duplikat tersembunyi dari teks yang sama
+    (chooser 'Lanjutkan dengan alamat email' ada di SPAN yang
+    kelihatan, tapi .first nyangkut di salinan tersembunyi dan
+    wait_for visible-nya timeout 30 dtk — gagal di Simular Box
+    11 Des). Jadi: tunggu attached, lalu klik salinan pertama
+    yang is_visible(). scope bisa page atau locator (mis. dialog)."""
+    loc = scope.locator(selector)
     try:
-        loc.click(timeout=timeout)
+        loc.first.wait_for(state="attached", timeout=timeout)
+    except Exception:
+        pass
+    target = None
+    try:
+        for el in loc.all():
+            try:
+                if el.is_visible():
+                    target = el
+                    break
+            except Exception:
+                continue
+    except Exception:
+        pass
+    if target is None:
+        target = loc.first
+    try:
+        target.click(timeout=timeout)
     except Exception:
         print(f"[!] Klik {nama} gagal, coba lagi...")
         jeda()
-        loc.click(timeout=timeout)
+        target.click(timeout=timeout)
 
 
 def buat_akun(browser, password):
@@ -163,7 +187,7 @@ def buat_akun(browser, password):
         chooser_sel = ("text='Lanjutkan dengan alamat email', "
                        "text='Continue with email'")
         try:
-            page.locator(chooser_sel).first.wait_for(timeout=30000)
+            page.locator(chooser_sel).first.wait_for(state="attached", timeout=30000)
             klik(page, chooser_sel, "chooser email", timeout=30000)
         except Exception:
             print(f"[!] Judul halaman: {page.title()!r}")
@@ -238,14 +262,14 @@ def buat_akun(browser, password):
         print("[+] Kode diisi — terkirim otomatis, menunggu langkah 3/3...")
         page.locator(
             "text='Buka CapCut', text='Open CapCut'"
-        ).first.wait_for(timeout=20000)
+        ).first.wait_for(state="attached", timeout=20000)
 
         # 7. Langkah "Mulailah dengan ruang": klik "Buka CapCut".
         klik(page, "text='Buka CapCut', text='Open CapCut'", "Buka CapCut")
         print("[+] Akun jadi, masuk dashboard...")
         page.wait_for_timeout(5000)
         try:
-            page.locator("text='Skip'").first.click(timeout=3000)
+            klik(page, "text='Skip'", "Skip", timeout=3000)
         except Exception:
             pass
         jeda()
@@ -303,7 +327,7 @@ def buat_akun(browser, password):
             url_awal = page.url
             try:
                 dialog = page.locator("[role=dialog]").first
-                dialog.locator("text='Beli'").first.click(timeout=10000)
+                klik(dialog, "text='Beli'", "Beli", timeout=10000)
             except Exception as e:
                 print(f"[!] Klik Beli gagal: {e}")
                 return email, True, None, "klik Beli gagal"
@@ -400,7 +424,10 @@ def main():
     with open("hasil-akun.txt", "w") as f:
         f.write(f"Individual | {email} | {link or '-'} | {status}\n")
     print("[+] Hasil ditulis ke hasil-akun.txt")
-    input("Enter untuk menutup...")
+    try:
+        input("Enter untuk menutup...")
+    except EOFError:
+        pass
 
 
 if __name__ == "__main__":
