@@ -231,6 +231,20 @@ def tunggu_input_email(page, timeout=20):
     return False
 
 
+def tunggu_teks(page, teks, timeout=60):
+    """True kalau teks muncul (visible) dalam timeout detik."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            page.locator(f"text={teks}").first.wait_for(state="visible",
+                                                        timeout=3000)
+            return True
+        except Exception:
+            pass
+        page.wait_for_timeout(2000)
+    return False
+
+
 def tunggu_dan_isi_email(page, email, timeout=60):
     """Tunggu input email muncul lalu isi (Playwright fill).
 
@@ -368,6 +382,14 @@ def buat_akun(browser, password):
         page.locator("input[type=password]").first.fill(password, timeout=15000)
         klik_teks(page, "Daftar", "Daftar")
         print("[+] Pendaftaran dikirim, menunggu langkah tanggal lahir...")
+        # Verifikasi: langkah tanggal lahir muncul? Kalau klik Daftar
+        # hilang (seperti chooser run 5), klik ulang sekali.
+        if not tunggu_teks(page, "tanggal lahir", timeout=30):
+            print("[!] Langkah tanggal lahir tidak muncul, "
+                  "klik Daftar ulang...")
+            klik_teks(page, "Daftar", "Daftar", timeout=30)
+            if not tunggu_teks(page, "tanggal lahir", timeout=60):
+                raise RuntimeError("langkah tanggal lahir tidak muncul")
         page.get_by_label("Tahun").wait_for(timeout=15000)
 
         # 5. Langkah tanggal lahir: isi Tahun/Bulan/Hari acak.
