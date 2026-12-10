@@ -315,6 +315,23 @@ def tunggu_input_email(page, timeout=20):
     return False
 
 
+def baca_dialog(page, timeout=30):
+    """Baca teks dialog Tingkatkan; tunggu sampai dialog berisi harga
+    (Rp...) atau pesan error, maks timeout detik. Return teks dialog
+    ('' kalau dialog tidak pernah muncul)."""
+    deadline = time.time() + timeout
+    teks = ""
+    while time.time() < deadline:
+        try:
+            teks = page.locator("[role=dialog]").first.inner_text(timeout=5000)
+        except Exception:
+            teks = ""
+        if re.search(r"Rp\s*[\d.,]+", teks) or "Unable to load plans" in teks:
+            return teks
+        page.wait_for_timeout(2000)
+    return teks
+
+
 def tunggu_teks(page, teks, timeout=60):
     """True kalau teks muncul (visible) dalam timeout detik."""
     deadline = time.time() + timeout
@@ -580,11 +597,7 @@ def buat_akun(browser, password):
             pass
         jeda()
         klik_teks(page, "Tingkatkan", "Tingkatkan")
-        page.wait_for_timeout(3000)
-        try:
-            teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
-        except Exception:
-            teks_popup = page.locator("body").inner_text()
+        teks_popup = baca_dialog(page, timeout=30)
         # Dialog kadang gagal load ("Unable to load plans") — tutup dan
         # buka ulang sekali sebelum menyerah.
         if "Unable to load plans" in teks_popup:
@@ -595,14 +608,12 @@ def buat_akun(browser, password):
                 pass
             jeda()
             klik_teks(page, "Tingkatkan", "Tingkatkan")
-            page.wait_for_timeout(3000)
-            try:
-                teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
-            except Exception:
-                teks_popup = page.locator("body").inner_text()
+            teks_popup = baca_dialog(page, timeout=30)
 
         harga = re.findall(r"Rp([\d.,]+)", teks_popup)
         print(f"[+] Harga di dialog: {harga}")
+        if not harga:
+            print(f"[!] Isi dialog (800): {teks_popup[:800]!r}")
         # Promo dihitung HANYA kalau Rp14.500 muncul DI DIALOG ini
         # (harga coret Rp144.000 + Rp14.500 + renewal). Teks Rp14.500
         # di popup sambutan TIDAK dihitung — itu cuma iklan.
