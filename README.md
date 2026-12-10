@@ -78,6 +78,13 @@ Screenshot per akun: `hasil-<n>.png`.
   Inggris, chooser tidak ketemu). v12 memperbaikinya: locale `id-ID` +
   timezone Asia/Jakarta, buka langsung `/id-id/signup`, plus diagnostik
   (screenshot, console log, request gagal) saat chooser gagal.
+- Hasil jalan v12 (10 Des sore): redirect BERHASIL (URL `/id-id/signup`,
+  judul "Daftar - CapCut"), TAPI chooser tetap tidak muncul. Diagnostik:
+  Pageerror 0, Response >=400 0, request gagal cuma tombol Google (GSI)
+  + gambar ibyteimg + pixel iklan (CSP) — semua noise, bukan JS CapCut.
+  Dugaan tersisa: deteksi otomasi, opsi chooser bukan elemen `<button>`,
+  atau chooser menunggu script Google. Diagnosa lanjut:
+  `diagnosa_signup.py` (dump DOM, cek `navigator.webdriver`, iframe).
 - Akun baru tidak selalu dapat harga promo — cek kolom status.
   Akun tanpa promo harganya Pro Rp144.000, jadi tidak cocok dijual Rp25.000.
 - CapCut bisa memblokir klik **Beli** pada akun baru ("aktivitas tidak biasa"),
