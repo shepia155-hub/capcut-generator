@@ -8,7 +8,9 @@ Bedanya dengan capcut_v14.py:
   TIDAK perlu `python -m playwright install chromium` (tidak download
   Chromium ~150MB).
 - TANPA pilihan varian Team, TANPA jumlah akun (1 akun per jalan),
-  TANPA proxy, TANPA CDP — sesedikit mungkin yang bisa salah.
+  TANPA CDP — sesedikit mungkin yang bisa salah.
+- Proxy OPSIONAL lewat env CAPCUT_PROXY (mis. proxy HTTPS URnetwork
+  gratis, IP residensial — lihat "Dengan proxy URnetwork" di bawah).
 - Selector teks v14 tetap dipakai (chooser CapCut itu <SPAN>, bukan
   <button> — pelajaran dari v13).
 
@@ -41,6 +43,19 @@ Cara jalan di PC (Windows):
   4. Ikuti yang ditanya: password (dipakai untuk akun tes ini).
   5. Hasil: hasil-akun.txt berisi email | link_payment | status.
      Password TIDAK ditulis ke file.
+
+Dengan proxy URnetwork (GRATIS, IP residensial — 10 Des 2026 malam):
+  1. Buka https://ur.io, login akun URnetwork (shepia155),
+     menu Proxies -> buat 1 proxy HTTPS -> Copy URL.
+     (Gratis: 30 GB/hari. SOCKS5/WireGuard itu Pro berbayar —
+     tidak perlu, HTTPS saja cukup.)
+  2. Di PC (cmd), sebelum jalanin script:
+     set CAPCUT_PROXY=https://<token>.<host>:<port>
+     python capcut_pc.py
+  Script cuma meneruskan URL proxy itu ke Chrome; token proxy
+  tidak ditulis ke file hasil. Catatan jujur: IP residensial
+  mengurangi risiko ke-detek, tapi promo tetap tergantung akun
+  kebagian atau tidak (dialog yang menentukan).
 """
 import os
 import re
@@ -354,10 +369,19 @@ def main():
     print("=== Generator CapCut PC — Individual, 1 akun ===")
     password = os.getenv("CAPCUT_PASSWORD") or getpass(
         "Password (untuk akun tes ini): ")
+    proxy_url = os.environ.get("CAPCUT_PROXY", "").strip()
+    if proxy_url:
+        # Sembunyikan token proxy (label pertama host) dari log.
+        host = proxy_url.split("://", 1)[-1]
+        host_tampil = host.split(".", 1)[-1] if "." in host else host
+        print(f"[+] Proxy aktif: {host_tampil}")
 
     with sync_playwright() as p:
         # Pakai Chrome yang sudah terinstall di PC — tanpa download Chromium.
-        browser = p.chromium.launch(headless=False, channel="chrome")
+        launch_kwargs = dict(headless=False, channel="chrome")
+        if proxy_url:
+            launch_kwargs["proxy"] = {"server": proxy_url}
+        browser = p.chromium.launch(**launch_kwargs)
         email, promo, link, err = buat_akun(browser, password)
         browser.close()
 
