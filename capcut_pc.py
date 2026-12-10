@@ -164,34 +164,50 @@ def klik(scope, selector, nama="tombol", timeout=10000):
         target.click(timeout=timeout)
 
 
-def klik_js_teks(page, teks, timeout=90):
+def klik_js_teks(page, teks, timeout=90, dalam=None):
     """Klik elemen berisi teks persis, via JS (textContent scan).
 
-    Selector text= Playwright gagal 3x di Simular Box (run 1-3,
-    11 Des): chooser SPAN kelihatan di diagnostik tapi wait_for
-    text= tetap timeout 30 dtk — entah render telat atau quirk
-    text engine. JS scan tidak kena masalah itu: poll sampai 90
-    dtk, klik SPAN terkecil yang teksnya sama persis dan terlihat.
+    Selector text= Playwright gagal berulang di Simular Box (run 1-3
+    chooser, run 6 tombol Lanjutkan): elemen kelihatan di diagnostik
+    tapi wait_for text= tetap timeout — quirk text engine di halaman
+    CapCut. JS scan tidak kena masalah itu: cari SEMUA elemen yang
+    teksnya sama persis, klik yang pertama TERLIHAT (bukan yang
+    pertama di DOM). `dalam` = selector CSS pembatas (mis. dialog).
     Return True kalau berhasil diklik."""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        hasil = page.evaluate("""(teks) => {
-            const spans = [...document.querySelectorAll('span')];
-            const t = spans.find(e => (e.textContent || '').trim() === teks);
-            if (!t) return 'not-found';
-            const r = t.getBoundingClientRect();
-            if (r.width === 0 || r.height === 0) return 'hidden';
-            if (getComputedStyle(t).visibility === 'hidden') return 'hidden';
+        hasil = page.evaluate("""(args) => {
+            const root = args.dalam
+                ? document.querySelector(args.dalam) : document;
+            if (!root) return 'not-found';
+            const els = [...root.querySelectorAll('span, button, a')]
+                .filter(e => (e.textContent || '').trim() === args.teks);
+            const t = els.find(e => {
+                const r = e.getBoundingClientRect();
+                return r.width > 0 && r.height > 0
+                    && getComputedStyle(e).visibility !== 'hidden';
+            });
+            if (!t) return els.length ? 'hidden' : 'not-found';
             const btn = t.closest('button, a, [role="button"]');
             (btn || t).click();
             return 'clicked';
-        }""", teks)
+        }""", {"teks": teks, "dalam": dalam})
         if hasil == 'clicked':
             print(f"[+] Klik JS: {teks!r}")
             return True
         page.wait_for_timeout(2000)
-    print(f"[!] Klik JS gagal (90 dtk): {teks!r}")
+    print(f"[!] Klik JS gagal ({timeout} dtk): {teks!r}")
     return False
+
+
+def klik_teks(page, teks, nama="tombol", timeout=60, dalam=None):
+    """Klik tombol berteks persis: JS scan dulu, fallback selector
+    text= Playwright kalau JS gagal."""
+    if klik_js_teks(page, teks, timeout=timeout, dalam=dalam):
+        return True
+    print(f"[!] Klik JS {nama} gagal, coba selector text=...")
+    klik(page, f"text={teks}", nama, timeout=10000)
+    return True
 
 
 def tunggu_input_email(page, timeout=20):
@@ -344,14 +360,13 @@ def buat_akun(browser, password):
             except Exception:
                 pass
             raise RuntimeError("field email tidak muncul 60 dtk")
-        klik(page, "text=Lanjutkan, text=Continue",
-             "Lanjutkan (email)")
+        klik_teks(page, "Lanjutkan", "Lanjutkan (email)")
         print("[+] Email dikirim, menunggu langkah 'Buat akun'...")
         page.locator("input[type=password]").first.wait_for(timeout=15000)
 
         # 4. Langkah "Buat akun": isi kata sandi, klik "Daftar".
         page.locator("input[type=password]").first.fill(password, timeout=15000)
-        klik(page, "text=Daftar, text=Sign up", "Daftar")
+        klik_teks(page, "Daftar", "Daftar")
         print("[+] Pendaftaran dikirim, menunggu langkah tanggal lahir...")
         page.get_by_label("Tahun").wait_for(timeout=15000)
 
@@ -361,8 +376,7 @@ def buat_akun(browser, password):
         page.get_by_label("Tahun").fill(dob["tahun"], timeout=15000)
         isi_combobox(page, "Bulan", dob["bulan"])
         isi_combobox(page, "Hari", dob["hari"])
-        klik(page, "text=Lanjutkan, text=Continue",
-             "Lanjutkan (tanggal lahir)")
+        klik_teks(page, "Lanjutkan", "Lanjutkan (tanggal lahir)")
         print("[+] Tanggal lahir dikirim, menunggu kode OTP...")
         page.wait_for_timeout(3000)
 
@@ -386,11 +400,11 @@ def buat_akun(browser, password):
         ).first.wait_for(state="attached", timeout=20000)
 
         # 7. Langkah "Mulailah dengan ruang": klik "Buka CapCut".
-        klik(page, "text=Buka CapCut, text=Open CapCut", "Buka CapCut")
+        klik_teks(page, "Buka CapCut", "Buka CapCut")
         print("[+] Akun jadi, masuk dashboard...")
         page.wait_for_timeout(5000)
         try:
-            klik(page, "text=Skip", "Skip", timeout=3000)
+            klik_teks(page, "Skip", "Skip", timeout=5)
         except Exception:
             pass
         jeda()
@@ -409,7 +423,7 @@ def buat_akun(browser, password):
         except Exception:
             pass
         jeda()
-        klik(page, "text=Tingkatkan", "Tingkatkan")
+        klik_teks(page, "Tingkatkan", "Tingkatkan")
         page.wait_for_timeout(3000)
         try:
             teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
@@ -424,7 +438,7 @@ def buat_akun(browser, password):
             except Exception:
                 pass
             jeda()
-            klik(page, "text=Tingkatkan", "Tingkatkan")
+            klik_teks(page, "Tingkatkan", "Tingkatkan")
             page.wait_for_timeout(3000)
             try:
                 teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
@@ -447,8 +461,7 @@ def buat_akun(browser, password):
             print("[+] Promo ada — klik Beli untuk ambil link payment...")
             url_awal = page.url
             try:
-                dialog = page.locator("[role=dialog]").first
-                klik(dialog, "text=Beli", "Beli", timeout=10000)
+                klik_teks(page, "Beli", "Beli", dalam='[role="dialog"]')
             except Exception as e:
                 print(f"[!] Klik Beli gagal: {e}")
                 return email, True, None, "klik Beli gagal"
