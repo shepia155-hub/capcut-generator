@@ -29,7 +29,7 @@ Maksimal **10 akun per jalan**. Akun dibuat satu per satu, ada jeda acak
 ```bash
 pip install -r requirements.txt
 python -m playwright install chromium
-python capcut_v12.py
+python capcut_v13.py
 ```
 
 ### Termux (HP Android, via proot Ubuntu)
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 python3 -m playwright install chromium
 python3 -m playwright install-deps chromium
 apt install -y xvfb
-xvfb-run -a python3 capcut_v12.py
+xvfb-run -a python3 capcut_v13.py
 ```
 
 Detail langkah Termux ada di `TERMUX.md`. `chromium-browser` sistem
@@ -85,6 +85,11 @@ Screenshot per akun: `hasil-<n>.png`.
   Dugaan tersisa: deteksi otomasi, opsi chooser bukan elemen `<button>`,
   atau chooser menunggu script Google. Diagnosa lanjut:
   `diagnosa_signup.py` (dump DOM, cek `navigator.webdriver`, iframe).
+- v13 (10 Des sore): percobaan stealth — hapus spoof UA (UA palsu
+  Chrome 131 ketahuan beda sama client hints Chromium 159 asli), tambah
+  init script (sembunyikan `navigator.webdriver`, plugin palsu,
+  `window.chrome`). Kalau chooser tetap gagal, diagnostik ikut mencetak
+  nilai `navigator.webdriver`, elemen 'Lanjutkan', dan daftar iframe.
 - Akun baru tidak selalu dapat harga promo — cek kolom status.
   Akun tanpa promo harganya Pro Rp144.000, jadi tidak cocok dijual Rp25.000.
 - CapCut bisa memblokir klik **Beli** pada akun baru ("aktivitas tidak biasa"),
