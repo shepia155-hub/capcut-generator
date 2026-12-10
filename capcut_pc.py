@@ -486,7 +486,31 @@ def buat_akun(browser, password):
             raise RuntimeError("field email tidak muncul 60 dtk")
         klik_teks(page, "Lanjutkan", "Lanjutkan (email)")
         print("[+] Email dikirim, menunggu langkah 'Buat akun'...")
-        page.locator("input[type=password]").first.wait_for(timeout=15000)
+        # Klik JS kadang hilang (seperti chooser/Daftar): kalau 20 dtk
+        # tidak ada input password, klik 'Lanjutkan' ulang (maks 3x).
+        # Lewat proxy + HP render bisa lambat, jadi tunggu lebih lama.
+        pw_ok = False
+        for _ in range(3):
+            try:
+                page.locator("input[type=password]").first.wait_for(
+                    timeout=20000)
+                pw_ok = True
+                break
+            except Exception:
+                print("[!] Input password belum muncul, klik 'Lanjutkan' "
+                      "lagi...")
+                try:
+                    klik_teks(page, "Lanjutkan", "Lanjutkan (email)",
+                              timeout=30)
+                except Exception:
+                    pass
+        if not pw_ok:
+            try:
+                print(f"[!] Teks halaman (300): "
+                      f"{(page.locator('body').inner_text() or '')[:300]!r}")
+            except Exception:
+                pass
+            raise RuntimeError("langkah 'Buat akun' tidak muncul")
 
         # 4. Langkah "Buat akun": isi kata sandi, klik "Daftar".
         page.locator("input[type=password]").first.fill(password, timeout=15000)
