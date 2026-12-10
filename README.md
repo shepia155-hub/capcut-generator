@@ -29,7 +29,7 @@ Maksimal **10 akun per jalan**. Akun dibuat satu per satu, ada jeda acak
 ```bash
 pip install -r requirements.txt
 python -m playwright install chromium
-python capcut_v11.py
+python capcut_v12.py
 ```
 
 ### Termux (HP Android, via proot Ubuntu)
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 python3 -m playwright install chromium
 python3 -m playwright install-deps chromium
 apt install -y xvfb
-xvfb-run -a python3 capcut_v11.py
+xvfb-run -a python3 capcut_v12.py
 ```
 
 Detail langkah Termux ada di `TERMUX.md`. `chromium-browser` sistem
@@ -72,6 +72,12 @@ Screenshot per akun: `hasil-<n>.png`.
 
 ## Catatan
 
+- Audit 10 Des 2026: chooser signup tidak muncul di Termux bukan karena
+  diblokir CapCut — CapCut me-redirect `/signup` ke `/id-id/signup`,
+  dan Playwright tanpa locale Indonesia tidak ke-redirect (halaman tetap
+  Inggris, chooser tidak ketemu). v12 memperbaikinya: locale `id-ID` +
+  timezone Asia/Jakarta, buka langsung `/id-id/signup`, plus diagnostik
+  (screenshot, console log, request gagal) saat chooser gagal.
 - Akun baru tidak selalu dapat harga promo — cek kolom status.
   Akun tanpa promo harganya Pro Rp144.000, jadi tidak cocok dijual Rp25.000.
 - CapCut bisa memblokir klik **Beli** pada akun baru ("aktivitas tidak biasa"),
