@@ -12,6 +12,19 @@ Bedanya dengan capcut_v14.py:
 - Selector teks v14 tetap dipakai (chooser CapCut itu <SPAN>, bukan
   <button> — pelajaran dari v13).
 
+PERBAIKAN CARA CEK PROMO (10 Des 2026 malam, dari riset diskon):
+- Popup sambutan "Rp14.500" CUMA IKLAN — tombol "Learn more"-nya
+  cuma buka dialog paket yang sama, tanpa bawa kode promo. Jadi
+  promo TIDAK dihitung dari teks popup sambutan.
+- Yang dihitung: harga DI DIALOG "Tingkatkan". Promo beneran HANYA
+  kalau dialog itu sendiri nunjukin harga coret Rp144.000 +
+  Rp14.500 bulan pertama + tulisan renewal. Kalau dialog cuma
+  nunjukin Rp144.000, akun itu TIDAK kebagian promo — Beli dilewati.
+- Dialog kadang gagal load ("Unable to load plans") — script buka
+  ulang sekali sebelum menyerah.
+- 1 akun per jalan (jangan batch): bikin banyak akun dari satu IP
+  itu pola yang CapCut flag sebagai aktivitas nggak biasa.
+
 Alur TERVERIFIKASI 9 Des 2026 (4 akun tes jadi):
   /id-id/signup -> chooser "Lanjutkan dengan alamat email"
   -> isi email -> isi kata sandi, "Daftar" -> tanggal lahir acak
@@ -222,16 +235,47 @@ def buat_akun(browser, password):
             pass
         jeda()
 
-        # 8. Cek harga: buka popup "Tingkatkan", baca harga.
+        # 8. Cek harga DI DIALOG "Tingkatkan" — dialog inilah sumber
+        # kebenaran promo (riset diskon 10 Des malam). Popup sambutan
+        # ditutup dulu supaya tidak menutupi tombol Tingkatkan.
+        try:
+            page.keyboard.press("Escape")
+        except Exception:
+            pass
+        try:
+            page.locator("[role=dialog] button[aria-label='Close'], "
+                         "[role=dialog] button[aria-label='Tutup']"
+                         ).first.click(timeout=3000)
+        except Exception:
+            pass
+        jeda()
         klik(page, "text='Tingkatkan'", "Tingkatkan")
         page.wait_for_timeout(3000)
         try:
             teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
         except Exception:
             teks_popup = page.locator("body").inner_text()
+        # Dialog kadang gagal load ("Unable to load plans") — tutup dan
+        # buka ulang sekali sebelum menyerah.
+        if "Unable to load plans" in teks_popup:
+            print("[!] Dialog gagal load, buka ulang sekali...")
+            try:
+                page.keyboard.press("Escape")
+            except Exception:
+                pass
+            jeda()
+            klik(page, "text='Tingkatkan'", "Tingkatkan")
+            page.wait_for_timeout(3000)
+            try:
+                teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
+            except Exception:
+                teks_popup = page.locator("body").inner_text()
 
         harga = re.findall(r"Rp([\d.,]+)", teks_popup)
-        print(f"[+] Harga di popup: {harga}")
+        print(f"[+] Harga di dialog: {harga}")
+        # Promo dihitung HANYA kalau Rp14.500 muncul DI DIALOG ini
+        # (harga coret Rp144.000 + Rp14.500 + renewal). Teks Rp14.500
+        # di popup sambutan TIDAK dihitung — itu cuma iklan.
         promo = "14.500" in teks_popup
         print(f"[+] Promo Individual muncul: {promo}")
         page.screenshot(path="hasil.png")
