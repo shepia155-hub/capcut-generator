@@ -182,7 +182,8 @@ def klik_js_teks(page, teks, timeout=90):
             const r = t.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) return 'hidden';
             if (getComputedStyle(t).visibility === 'hidden') return 'hidden';
-            t.click();
+            const btn = t.closest('button, a, [role="button"]');
+            (btn || t).click();
             return 'clicked';
         }""", teks)
         if hasil == 'clicked':
@@ -190,6 +191,24 @@ def klik_js_teks(page, teks, timeout=90):
             return True
         page.wait_for_timeout(2000)
     print(f"[!] Klik JS gagal (90 dtk): {teks!r}")
+    return False
+
+
+def tunggu_dan_isi_email(page, email, timeout=60):
+    """Tunggu input email muncul lalu isi (Playwright fill).
+
+    Render langkah email di box bisa lambat — run 4 gagal di sini
+    (fill timeout 15 dtk). Poll 60 dtk. Return True kalau terisi."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            field = page.get_by_placeholder("email").first
+            field.wait_for(state="visible", timeout=3000)
+            field.fill(email, timeout=10000)
+            print("[+] Email diisi.")
+            return True
+        except Exception:
+            page.wait_for_timeout(2000)
     return False
 
 
@@ -251,7 +270,30 @@ def buat_akun(browser, password):
         jeda()
 
         # 3. Langkah email: cuma 1 kolom, isi email saja.
-        page.get_by_placeholder("email").first.fill(email, timeout=15000)
+        # (Poll 60 dtk — render di box bisa lambat. Kalau klik
+        # chooser ternyata tidak memajukan halaman, diagnostik
+        # di bawah akan kelihatan di log.)
+        if not tunggu_dan_isi_email(page, email, timeout=60):
+            print(f"[!] Judul halaman: {page.title()!r}")
+            print(f"[!] URL halaman: {page.url}")
+            try:
+                inputs = page.locator("input").all()
+                print(f"[!] Input di halaman ({len(inputs)}):")
+                for inp in inputs[:8]:
+                    try:
+                        print(f"    type={inp.get_attribute('type')!r} "
+                              f"placeholder={inp.get_attribute('placeholder')!r} "
+                              f"visible={inp.is_visible()}")
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            try:
+                print(f"[!] Teks halaman (500): "
+                      f"{(page.locator('body').inner_text() or '')[:500]!r}")
+            except Exception:
+                pass
+            raise RuntimeError("field email tidak muncul 60 dtk")
         klik(page, "text=Lanjutkan, text=Continue",
              "Lanjutkan (email)")
         print("[+] Email dikirim, menunggu langkah 'Buat akun'...")
