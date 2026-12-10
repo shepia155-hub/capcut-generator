@@ -118,15 +118,80 @@ def ambil_otp_emailqu(email, tunggu_detik=120):
     return None
 
 
-def isi_combobox(page, label, nilai):
+def isi_combobox(page, label, nilai, index=None):
     """Isi combobox (Bulan/Hari): coba select_option dulu, kalau bukan
-    <select> asli, klik lalu pilih option-nya."""
-    combo = page.get_by_label(label)
+    <select> asli, klik lalu pilih option-nya. Fallback: combobox
+    ke-index (Bulan=0, Hari=1) kalau label tidak ketemu."""
+    combos = [lambda: page.get_by_label(label)]
+    if index is not None:
+        combos.append(lambda: page.get_by_role("combobox").nth(index))
+    last_err = None
+    for get in combos:
+        try:
+            combo = get()
+            try:
+                combo.select_option(label=nilai, timeout=5000)
+            except Exception:
+                combo.click(timeout=5000)
+                page.get_by_role("option", name=nilai).first.click(
+                    timeout=5000)
+            print(f"[+] {label} diisi: {nilai}")
+            return True
+        except Exception as e:
+            last_err = e
+            continue
+    print(f"[!] Combobox {label} gagal: {last_err}")
+    return False
+
+
+def isi_tahun(page, tahun):
+    """Isi field Tahun dengan beberapa locator cadangan.
+
+    Run 7-8: langkah tanggal lahir muncul (teks 'tanggal lahir'
+    ada) tapi get_by_label('Tahun') timeout — label field-nya
+    ternyata bukan 'Tahun' di DOM ini."""
+    candidates = [
+        lambda: page.get_by_label("Tahun"),
+        lambda: page.get_by_label("Year"),
+        lambda: page.locator('input[placeholder*="Tahun" i]'),
+        lambda: page.locator('input[placeholder*="YYYY"]'),
+        lambda: page.locator('input[inputmode="numeric"]'),
+    ]
+    for get in candidates:
+        try:
+            f = get()
+            f.first.wait_for(state="visible", timeout=5000)
+            f.first.fill(tahun, timeout=10000)
+            print(f"[+] Tahun diisi: {tahun}")
+            return True
+        except Exception:
+            continue
     try:
-        combo.select_option(label=nilai, timeout=5000)
+        f = page.locator('input[type="text"]:visible').first
+        f.wait_for(state="visible", timeout=5000)
+        f.fill(tahun, timeout=10000)
+        print(f"[+] Tahun diisi (fallback textbox pertama): {tahun}")
+        return True
     except Exception:
-        combo.click()
-        page.get_by_role("option", name=nilai).first.click()
+        return False
+
+
+def dump_kontrol(page):
+    """Dump semua kontrol form di halaman (untuk diagnostik)."""
+    try:
+        return page.evaluate("""() => {
+            const els = [...document.querySelectorAll(
+                'input, select, [role="combobox"]')];
+            return els.map(e => ({
+                tag: e.tagName, type: e.type || '',
+                ph: e.placeholder || '',
+                aria: e.getAttribute('aria-label') || '',
+                id: e.id || '', name: e.name || '',
+                vis: e.offsetParent !== null,
+            }));
+        }""")
+    except Exception as e:
+        return f"(dump gagal: {e})"
 
 
 def klik(scope, selector, nama="tombol", timeout=10000):
@@ -390,14 +455,22 @@ def buat_akun(browser, password):
             klik_teks(page, "Daftar", "Daftar", timeout=30)
             if not tunggu_teks(page, "tanggal lahir", timeout=60):
                 raise RuntimeError("langkah tanggal lahir tidak muncul")
-        page.get_by_label("Tahun").wait_for(timeout=15000)
 
         # 5. Langkah tanggal lahir: isi Tahun/Bulan/Hari acak.
         dob = tanggal_lahir_tes()
         print(f"[+] Tanggal lahir tes: {dob['hari']} {dob['bulan']} {dob['tahun']}")
-        page.get_by_label("Tahun").fill(dob["tahun"], timeout=15000)
-        isi_combobox(page, "Bulan", dob["bulan"])
-        isi_combobox(page, "Hari", dob["hari"])
+        if not isi_tahun(page, dob["tahun"]):
+            print("[!] Field Tahun tidak ketemu, dump kontrol langkah ini:")
+            print(dump_kontrol(page))
+            raise RuntimeError("field Tahun tidak ditemukan")
+        if not isi_combobox(page, "Bulan", dob["bulan"], index=0):
+            print("[!] Combobox Bulan tidak ketemu, dump kontrol:")
+            print(dump_kontrol(page))
+            raise RuntimeError("combobox Bulan tidak ditemukan")
+        if not isi_combobox(page, "Hari", dob["hari"], index=1):
+            print("[!] Combobox Hari tidak ketemu, dump kontrol:")
+            print(dump_kontrol(page))
+            raise RuntimeError("combobox Hari tidak ditemukan")
         klik_teks(page, "Lanjutkan", "Lanjutkan (tanggal lahir)")
         print("[+] Tanggal lahir dikirim, menunggu kode OTP...")
         page.wait_for_timeout(3000)
