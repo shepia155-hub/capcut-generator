@@ -543,9 +543,17 @@ def buat_akun(browser, password):
         otp_field.first.wait_for(timeout=15000)
         otp_field.first.fill(otp)
         print("[+] Kode diisi — terkirim otomatis, menunggu langkah 3/3...")
-        page.locator(
-            "text=Buka CapCut, text=Open CapCut"
-        ).first.wait_for(state="attached", timeout=20000)
+        # Langkah 3/3 ("Mulailah dengan ruang") kadang lambat di box —
+        # tunggu 60 dtk, dump kalau tidak muncul (bisa jadi kode salah).
+        if not tunggu_teks(page, "Buka CapCut", timeout=60):
+            print("[!] Langkah 3/3 tidak muncul, dump halaman:")
+            try:
+                print(f"[!] URL: {page.url}")
+                print(f"[!] Teks halaman (800): "
+                      f"{(page.locator('body').inner_text() or '')[:800]!r}")
+            except Exception:
+                pass
+            raise RuntimeError("langkah 3/3 (Buka CapCut) tidak muncul")
 
         # 7. Langkah "Mulailah dengan ruang": klik "Buka CapCut".
         klik_teks(page, "Buka CapCut", "Buka CapCut")
