@@ -316,20 +316,29 @@ def tunggu_input_email(page, timeout=20):
 
 
 def baca_dialog(page, timeout=30):
-    """Baca teks dialog Tingkatkan; tunggu sampai dialog berisi harga
-    (Rp...) atau pesan error, maks timeout detik. Return teks dialog
-    ('' kalau dialog tidak pernah muncul)."""
+    """Baca teks dialog Tingkatkan; tunggu sampai ADA dialog yang
+    berisi harga (Rp...) atau pesan error. Dashboard punya beberapa
+    dialog (panel 'Kabar terbaru' dll) — dialog pertama belum tentu
+    dialog harga, jadi scan semuanya. Return teks dialog harga
+    (atau teks dialog terakhir kalau tidak ada yang berisi harga)."""
     deadline = time.time() + timeout
-    teks = ""
+    terakhir = ""
     while time.time() < deadline:
         try:
-            teks = page.locator("[role=dialog]").first.inner_text(timeout=5000)
+            dialogs = page.locator("[role=dialog]").all()
+            for d in dialogs:
+                try:
+                    teks = d.inner_text(timeout=3000)
+                except Exception:
+                    continue
+                terakhir = teks
+                if re.search(r"Rp\s*[\d.,]+", teks) or \
+                        "Unable to load plans" in teks:
+                    return teks
         except Exception:
-            teks = ""
-        if re.search(r"Rp\s*[\d.,]+", teks) or "Unable to load plans" in teks:
-            return teks
+            pass
         page.wait_for_timeout(2000)
-    return teks
+    return terakhir
 
 
 def tunggu_teks(page, teks, timeout=60):
@@ -589,10 +598,16 @@ def buat_akun(browser, password):
             page.keyboard.press("Escape")
         except Exception:
             pass
+        # Tutup semua panel/dialog yang menghalangi (mis. "Kabar
+        # terbaru") — run 13 membaca panel berita, bukan dialog harga.
         try:
-            page.locator("[role=dialog] button[aria-label='Close'], "
-                         "[role=dialog] button[aria-label='Tutup']"
-                         ).first.click(timeout=3000)
+            for btn in page.locator(
+                    "[role=dialog] button[aria-label='Close'], "
+                    "[role=dialog] button[aria-label='Tutup']").all():
+                try:
+                    btn.click(timeout=2000)
+                except Exception:
+                    pass
         except Exception:
             pass
         jeda()
