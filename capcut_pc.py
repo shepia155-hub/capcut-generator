@@ -1,0 +1,339 @@
+"""capcut_pc.py — GENERATOR CapCut VERSI PC SIMPEL (Playwright + Chrome asli).
+
+Satu akun per jalan, varian Individual saja (Pro Rp14.500 — model Jaspay:
+bikin akun, cek promo, ambil link payment, jual Rp25.000).
+
+Bedanya dengan capcut_v14.py:
+- Pakai Google Chrome yang SUDAH terinstall di PC (channel="chrome").
+  TIDAK perlu `python -m playwright install chromium` (tidak download
+  Chromium ~150MB).
+- TANPA pilihan varian Team, TANPA jumlah akun (1 akun per jalan),
+  TANPA proxy, TANPA CDP — sesedikit mungkin yang bisa salah.
+- Selector teks v14 tetap dipakai (chooser CapCut itu <SPAN>, bukan
+  <button> — pelajaran dari v13).
+
+Alur TERVERIFIKASI 9 Des 2026 (4 akun tes jadi):
+  /id-id/signup -> chooser "Lanjutkan dengan alamat email"
+  -> isi email -> isi kata sandi, "Daftar" -> tanggal lahir acak
+  -> OTP 6 digit (otomatis dari emailqu, manual kalau tidak datang)
+  -> "Buka CapCut" -> dashboard -> "Tingkatkan" -> cek promo 14.500
+  -> kalau promo ada, klik Beli -> ambil URL checkout sebagai link_payment.
+  TIDAK masukin data bayar, TIDAK menyelesaikan pembayaran.
+
+Cara jalan di PC (Windows):
+  1. Install Python dari python.org (centang "Add python to PATH"),
+     pastikan Google Chrome sudah terinstall.
+  2. pip install playwright requests
+  3. python capcut_pc.py
+  4. Ikuti yang ditanya: password (dipakai untuk akun tes ini).
+  5. Hasil: hasil-akun.txt berisi email | link_payment | status.
+     Password TIDAK ditulis ke file.
+"""
+import os
+import re
+import time
+import random
+import requests
+from getpass import getpass
+from playwright.sync_api import sync_playwright
+
+BULAN_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+
+STEALTH_JS = """
+Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+Object.defineProperty(navigator, 'plugins', {get: () => [1, 2, 3, 4, 5]});
+Object.defineProperty(navigator, 'languages',
+    {get: () => ['id-ID', 'id', 'en-US', 'en']});
+window.chrome = { runtime: {} };
+"""
+
+
+def jeda(a=0.8, b=2.5):
+    time.sleep(random.uniform(a, b))
+
+
+def tanggal_lahir_tes():
+    """Tanggal lahir TES acak (bukan data asli siapa pun)."""
+    return {"tahun": str(random.randint(1995, 2000)),
+            "bulan": random.choice(BULAN_ID),
+            "hari": str(random.randint(1, 28))}
+
+
+def ambil_email_emailqu():
+    """Ambil alamat email baru dari emailqu.com (API publik, tanpa login)."""
+    username = requests.get(
+        "https://emailqu.com/api/random-username", timeout=10).json()["username"]
+    domains = requests.get(
+        "https://emailqu.com/api/domains/random", timeout=10).json()["domains"]
+    return f"{username}@{random.choice(domains)['domain']}"
+
+
+def ambil_otp_emailqu(email, tunggu_detik=120):
+    """Poll inbox emailqu sampai email dari CapCut datang, ambil kode
+    6 digit dari subjek/body. Return None kalau tidak datang."""
+    for _ in range(tunggu_detik // 5):
+        try:
+            data = requests.get(
+                f"https://emailqu.com/api/public/emails/{email}",
+                timeout=10).json()
+            for mail in data.get("emails", []):
+                if "capcut.com" in (mail.get("from") or ""):
+                    teks = (mail.get("subject") or "") + "\n" + \
+                           (mail.get("body_text") or "")
+                    ketemu = re.findall(r"\b(\d{6})\b", teks)
+                    if ketemu:
+                        return ketemu[0]
+        except Exception:
+            pass
+        time.sleep(5)
+    return None
+
+
+def isi_combobox(page, label, nilai):
+    """Isi combobox (Bulan/Hari): coba select_option dulu, kalau bukan
+    <select> asli, klik lalu pilih option-nya."""
+    combo = page.get_by_label(label)
+    try:
+        combo.select_option(label=nilai, timeout=5000)
+    except Exception:
+        combo.click()
+        page.get_by_role("option", name=nilai).first.click()
+
+
+def klik(page, selector, nama="tombol", timeout=10000):
+    """Klik dengan 1x coba ulang kalau gagal."""
+    loc = page.locator(selector).first
+    try:
+        loc.click(timeout=timeout)
+    except Exception:
+        print(f"[!] Klik {nama} gagal, coba lagi...")
+        jeda()
+        loc.click(timeout=timeout)
+
+
+def buat_akun(browser, password):
+    """Buat 1 akun tes Individual. Return (email, promo, link, err)."""
+    email = None
+    context = None
+    page = None
+    try:
+        context = browser.new_context(
+            viewport={"width": 1366, "height": 768},
+            locale="id-ID", timezone_id="Asia/Jakarta")
+        context.add_init_script(STEALTH_JS)
+        page = context.new_page()
+
+        # 1. Email dari emailqu
+        email = ambil_email_emailqu()
+        print(f"[+] Email dari emailqu: {email}")
+        jeda()
+
+        # 2. Buka signup + chooser "Lanjutkan dengan alamat email".
+        page.goto("https://www.capcut.com/id-id/signup",
+                  wait_until="domcontentloaded", timeout=60000)
+        chooser_sel = ("text='Lanjutkan dengan alamat email', "
+                       "text='Continue with email'")
+        try:
+            page.locator(chooser_sel).first.wait_for(timeout=30000)
+            klik(page, chooser_sel, "chooser email", timeout=30000)
+        except Exception:
+            print(f"[!] Judul halaman: {page.title()!r}")
+            print(f"[!] URL halaman: {page.url}")
+            try:
+                tombol = page.locator("button").all_inner_texts()
+                print(f"[!] Tombol yang kelihatan: {tombol[:10]}")
+            except Exception:
+                pass
+            try:
+                els = page.locator("text=Lanjutkan").all()
+                print(f"[!] Elemen 'Lanjutkan' ({len(els)}):")
+                for el in els[:5]:
+                    try:
+                        print(f"    <{el.evaluate('e => e.tagName')}> "
+                              f"visible={el.is_visible()} "
+                              f"teks={(el.inner_text() or '')[:60]!r}")
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            try:
+                print(f"[!] iframe: {page.locator('iframe').count()}")
+            except Exception:
+                pass
+            try:
+                page.screenshot(path="error-chooser.png")
+                print("[!] Screenshot disimpan: error-chooser.png")
+            except Exception:
+                pass
+            raise
+        jeda()
+
+        # 3. Langkah email: cuma 1 kolom, isi email saja.
+        page.get_by_placeholder("email").first.fill(email, timeout=15000)
+        klik(page, "text='Lanjutkan', text='Continue'",
+             "Lanjutkan (email)")
+        print("[+] Email dikirim, menunggu langkah 'Buat akun'...")
+        page.locator("input[type=password]").first.wait_for(timeout=15000)
+
+        # 4. Langkah "Buat akun": isi kata sandi, klik "Daftar".
+        page.locator("input[type=password]").first.fill(password, timeout=15000)
+        klik(page, "text='Daftar', text='Sign up'", "Daftar")
+        print("[+] Pendaftaran dikirim, menunggu langkah tanggal lahir...")
+        page.get_by_label("Tahun").wait_for(timeout=15000)
+
+        # 5. Langkah tanggal lahir: isi Tahun/Bulan/Hari acak.
+        dob = tanggal_lahir_tes()
+        print(f"[+] Tanggal lahir tes: {dob['hari']} {dob['bulan']} {dob['tahun']}")
+        page.get_by_label("Tahun").fill(dob["tahun"], timeout=15000)
+        isi_combobox(page, "Bulan", dob["bulan"])
+        isi_combobox(page, "Hari", dob["hari"])
+        klik(page, "text='Lanjutkan', text='Continue'",
+             "Lanjutkan (tanggal lahir)")
+        print("[+] Tanggal lahir dikirim, menunggu kode OTP...")
+        page.wait_for_timeout(3000)
+
+        # 6. Langkah OTP: baca kode OTOMATIS dari API emailqu.
+        otp = ambil_otp_emailqu(email)
+        if not otp:
+            print("[!] Kode tidak datang setelah 120 detik.")
+            otp = input("Kode OTP dari EmailQu (ketik manual): ").strip()
+
+        print("[+] Kode OTP didapat, mengisi...")
+        otp_field = page.locator(
+            "input[autocomplete=one-time-code], input[name=otp], input[name=code]"
+        )
+        if otp_field.count() == 0:
+            otp_field = page.locator("input:visible")
+        otp_field.first.wait_for(timeout=15000)
+        otp_field.first.fill(otp)
+        print("[+] Kode diisi — terkirim otomatis, menunggu langkah 3/3...")
+        page.locator(
+            "text='Buka CapCut', text='Open CapCut'"
+        ).first.wait_for(timeout=20000)
+
+        # 7. Langkah "Mulailah dengan ruang": klik "Buka CapCut".
+        klik(page, "text='Buka CapCut', text='Open CapCut'", "Buka CapCut")
+        print("[+] Akun jadi, masuk dashboard...")
+        page.wait_for_timeout(5000)
+        try:
+            page.locator("text='Skip'").first.click(timeout=3000)
+        except Exception:
+            pass
+        jeda()
+
+        # 8. Cek harga: buka popup "Tingkatkan", baca harga.
+        klik(page, "text='Tingkatkan'", "Tingkatkan")
+        page.wait_for_timeout(3000)
+        try:
+            teks_popup = page.locator("[role=dialog]").first.inner_text(timeout=5000)
+        except Exception:
+            teks_popup = page.locator("body").inner_text()
+
+        harga = re.findall(r"Rp([\d.,]+)", teks_popup)
+        print(f"[+] Harga di popup: {harga}")
+        promo = "14.500" in teks_popup
+        print(f"[+] Promo Individual muncul: {promo}")
+        page.screenshot(path="hasil.png")
+
+        # 9. Link payment: cuma kalau promo muncul. Klik Beli pertama,
+        # ambil URL checkout. TIDAK masukin data bayar.
+        link_payment = None
+        if promo:
+            print("[+] Promo ada — klik Beli untuk ambil link payment...")
+            url_awal = page.url
+            try:
+                dialog = page.locator("[role=dialog]").first
+                dialog.locator("text='Beli'").first.click(timeout=10000)
+            except Exception as e:
+                print(f"[!] Klik Beli gagal: {e}")
+                return email, True, None, "klik Beli gagal"
+            page.wait_for_timeout(5000)
+            for p in context.pages:
+                try:
+                    u = p.url
+                except Exception:
+                    continue
+                if u != url_awal and ("checkout" in u or "pay" in u
+                                      or "billing" in u or "order" in u):
+                    link_payment = u
+                    break
+            if link_payment is None and page.url != url_awal:
+                link_payment = page.url
+            if link_payment:
+                print(f"[+] LINK PAYMENT: {link_payment}")
+                try:
+                    teks_checkout = page.locator("body").inner_text(timeout=5000)
+                except Exception:
+                    teks_checkout = ""
+                if "14.500" not in teks_checkout:
+                    print("[!] Total 14.500 tidak ketemu di checkout — "
+                          "cek manual sebelum bayar.")
+                try:
+                    page.screenshot(path="checkout.png")
+                except Exception:
+                    pass
+            else:
+                try:
+                    body = page.locator("body").inner_text(timeout=5000)
+                except Exception:
+                    body = ""
+                if ("tidak dapat melanjutkan" in body
+                        or "aktivitas yang tidak biasa" in body):
+                    print("[!] DIBLOKIR CapCut.")
+                    return email, True, None, "DIBLOKIR CapCut"
+                print("[!] Checkout tidak terbuka.")
+                return email, True, None, "checkout tidak terbuka"
+        else:
+            print("[+] Tanpa promo — Beli dilewati.")
+
+        return email, promo, link_payment, None
+
+    except Exception as e:
+        print(f"[!] GAGAL: {e}")
+        if page is not None:
+            try:
+                page.screenshot(path="error.png")
+            except Exception:
+                pass
+        return email, False, None, str(e)
+
+    finally:
+        if context is not None:
+            try:
+                context.close()
+            except Exception:
+                pass
+
+
+def main():
+    print("=== Generator CapCut PC — Individual, 1 akun ===")
+    password = os.getenv("CAPCUT_PASSWORD") or getpass(
+        "Password (untuk akun tes ini): ")
+
+    with sync_playwright() as p:
+        # Pakai Chrome yang sudah terinstall di PC — tanpa download Chromium.
+        browser = p.chromium.launch(headless=False, channel="chrome")
+        email, promo, link, err = buat_akun(browser, password)
+        browser.close()
+
+    print("\n===== HASIL =====")
+    if err:
+        status = f"GAGAL: {err}"
+    elif promo and link:
+        status = "PROMO + LINK OK"
+    elif promo:
+        status = "PROMO, LINK GAGAL"
+    else:
+        status = "TIDAK ADA PROMO"
+    print(f"{email} — {status}")
+    if link:
+        print(f"LINK: {link}")
+    with open("hasil-akun.txt", "w") as f:
+        f.write(f"Individual | {email} | {link or '-'} | {status}\n")
+    print("[+] Hasil ditulis ke hasil-akun.txt")
+    input("Enter untuk menutup...")
+
+
+if __name__ == "__main__":
+    main()
